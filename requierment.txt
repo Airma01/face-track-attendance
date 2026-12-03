@@ -1,0 +1,7 @@
+pip install opencv-python
+pip install insightface onnxruntime opencv-python numpy
+pip install alembic python-multipart
+pip install pydantic-settings python-jose[cryptography]
+pip install passlib[bcrypt]
+pip install psycopg2-binary
+pip install sqlalchemy
