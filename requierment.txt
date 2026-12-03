@@ -1,3 +1,4 @@
+pip install "fastapi[standard]"
 pip install opencv-python
 pip install insightface onnxruntime opencv-python numpy
 pip install alembic python-multipart

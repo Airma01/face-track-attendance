@@ -9,7 +9,17 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import settings
 from app.database.connection import check_database_connection
+from app.database.connection import engine
+from app.database.base import Base
 
+# Import all models so SQLAlchemy knows about them
+from app.models.admin import Admin
+from app.models.student import Student
+from app.models.attendance import Attendance
+from app.models.face_embedding import FaceEmbedding
+
+# Create tables
+Base.metadata.create_all(bind=engine)
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
