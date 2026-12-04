@@ -13,13 +13,22 @@ from app.database.connection import check_database_connection
 # Routers
 from app.routers import auth
 from app.routers import auth, students   # add students
+
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
     description="Face recognition based student attendance management system (Admin-managed).",
     debug=settings.DEBUG,
 )
+from fastapi.middleware.cors import CORSMiddleware
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],  # your React Vite port
+    allow_credentials=True,          # ← very important
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 # Mount authentication under /api
 app.include_router(auth.router, prefix="/api")
 # ...

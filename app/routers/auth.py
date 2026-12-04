@@ -19,7 +19,9 @@ from app.schemas.admin import AdminRead
 from app.services import auth_service
 from app.utils.dependencies import get_current_admin, CurrentAdmin
 from app.models.admin import Admin
-
+from fastapi import Response
+from datetime import timedelta
+from app.core.config import settings
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
@@ -66,23 +68,13 @@ def register_admin(
     return admin
 
 
-@router.post(
-    "/login",
-    response_model=Token,
-    summary="Admin login (returns JWT)",
-)
+@router.post("/login", response_model=Token)
 def login_admin(
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
     db: Annotated[Session, Depends(get_db)],
+    response: Response,                    # ← add this
 ):
-    """
-    Authenticate with username/email + password.
-    Returns a JWT access token.
-    Compatible with Swagger UI "Authorize" button (OAuth2PasswordBearer).
-    """
-    admin = auth_service.authenticate_admin(
-        db, form_data.username, form_data.password
-    )
+    admin = auth_service.authenticate_admin(db, form_data.username, form_data.password)
     if not admin:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -91,9 +83,19 @@ def login_admin(
         )
 
     access_token = auth_service.create_admin_access_token(admin)
+
+    # Set HttpOnly cookie
+    response.set_cookie(
+        key="access_token",
+        value=access_token,
+        httponly=True,          # JavaScript cannot read it
+        secure=False,           # set to True in production (HTTPS only)
+        samesite="lax",         # good default
+        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        path="/",
+    )
+
     return Token(access_token=access_token, token_type="bearer")
-
-
 @router.get(
     "/me",
     response_model=AdminRead,
@@ -104,24 +106,12 @@ def read_current_admin(current_admin: CurrentAdmin):
     return current_admin
 
 
-@router.post(
-    "/logout",
-    summary="Logout (client-side token discard)",
-)
-def logout(current_admin: CurrentAdmin):
-    """
-    Stateless JWT logout.
-
-    Because JWTs are self-contained and stateless, true server-side
-    invalidation requires extra machinery (token blacklist / version
-    column / short-lived tokens + refresh tokens).
-
-    This endpoint simply confirms the token is valid and returns success.
-    The client MUST discard the token.
-
-    For production revocation strategies see the architecture notes below.
-    """
-    return {
-        "message": "Successfully logged out. Please discard the access token on the client.",
-        "admin": current_admin.username,
-    }
+@router.post("/logout")
+def logout(response: Response, current_admin: CurrentAdmin):
+    response.delete_cookie(
+        key="access_token",
+        path="/",
+        httponly=True,
+        samesite="lax",
+    )
+    return {"message": "Successfully logged out"}
