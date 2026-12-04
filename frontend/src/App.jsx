@@ -5,8 +5,8 @@ import Layout from "./components/Layout";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Students from "./pages/Students";
-
-
+import FaceRegistration from "./pages/FaceRegistration";
+import FaceRecognition from "./pages/FaceRecognition";
 
 function App() {
   return (
@@ -23,7 +23,12 @@ function App() {
           >
             <Route path="/" element={<Dashboard />} />
             <Route path="/students" element={<Students />} />
-           
+            <Route path="/face-registration/:studentId" element={<FaceRegistration />} />
+            <Route
+              path="/face-registration"
+              element={<Navigate to="/students" replace />}
+            />
+            <Route path="/face-recognition" element={<FaceRecognition />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

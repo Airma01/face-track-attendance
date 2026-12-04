@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import API from "../config/API";
 import ConfirmDialog from "../components/ConfirmDialog";
 import Toast from "../components/Toast";
@@ -15,6 +16,7 @@ const EMPTY_FORM = {
 };
 
 export default function Students() {
+  const navigate = useNavigate();
   const [students, setStudents] = useState([]);
   const [total, setTotal] = useState(0);
   const [skip, setSkip] = useState(0);
@@ -261,7 +263,9 @@ export default function Students() {
           >
             <option value="">All Departments</option>
             {deptOptions.map((d) => (
-              <option key={d} value={d}>{d}</option>
+              <option key={d} value={d}>
+                {d}
+              </option>
             ))}
           </select>
           <select
@@ -337,12 +341,22 @@ export default function Students() {
                 students.map((s) => (
                   <tr key={s.id} className="border-t border-slate-100 hover:bg-slate-50/50">
                     <td className="px-4 py-3 font-medium text-slate-800">{s.student_id}</td>
-                    <td className="px-4 py-3 text-slate-700">{s.first_name} {s.last_name}</td>
-                    <td className="px-4 py-3 text-slate-600 hidden md:table-cell">{s.email || "—"}</td>
-                    <td className="px-4 py-3 text-slate-600 hidden lg:table-cell">{s.phone || "—"}</td>
+                    <td className="px-4 py-3 text-slate-700">
+                      {s.first_name} {s.last_name}
+                    </td>
+                    <td className="px-4 py-3 text-slate-600 hidden md:table-cell">
+                      {s.email || "—"}
+                    </td>
+                    <td className="px-4 py-3 text-slate-600 hidden lg:table-cell">
+                      {s.phone || "—"}
+                    </td>
                     <td className="px-4 py-3 text-slate-600">{s.department}</td>
-                    <td className="px-4 py-3 text-slate-600 hidden sm:table-cell">{s.year_of_study}</td>
-                    <td className="px-4 py-3 text-slate-600 hidden lg:table-cell">{s.gender || "—"}</td>
+                    <td className="px-4 py-3 text-slate-600 hidden sm:table-cell">
+                      {s.year_of_study}
+                    </td>
+                    <td className="px-4 py-3 text-slate-600 hidden lg:table-cell">
+                      {s.gender || "—"}
+                    </td>
                     <td className="px-4 py-3">
                       <span
                         className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${
@@ -356,16 +370,43 @@ export default function Students() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1">
-                        <button onClick={() => openDetails(s)} className="p-1.5 rounded text-slate-500 hover:bg-slate-100 hover:text-blue-600" title="View">
+                        <button
+                          onClick={() => openDetails(s)}
+                          className="p-1.5 rounded text-slate-500 hover:bg-slate-100 hover:text-blue-600"
+                          title="View"
+                        >
                           <i className="bi bi-eye"></i>
                         </button>
-                        <button onClick={() => openEdit(s)} className="p-1.5 rounded text-slate-500 hover:bg-slate-100 hover:text-blue-600" title="Edit">
+                        <button
+                          onClick={() => openEdit(s)}
+                          className="p-1.5 rounded text-slate-500 hover:bg-slate-100 hover:text-blue-600"
+                          title="Edit"
+                        >
                           <i className="bi bi-pencil"></i>
                         </button>
-                        <button onClick={() => toggleStatus(s)} className="p-1.5 rounded text-slate-500 hover:bg-slate-100 hover:text-amber-600" title={s.is_active ? "Deactivate" : "Activate"}>
-                          <i className={`bi ${s.is_active ? "bi-pause-circle" : "bi-play-circle"}`}></i>
+                        <button
+                          onClick={() => navigate(`/face-registration/${s.id}`)}
+                          className="p-1.5 rounded text-slate-500 hover:bg-slate-100 hover:text-emerald-600"
+                          title="Register Face"
+                        >
+                          <i className="bi bi-person-bounding-box"></i>
                         </button>
-                        <button onClick={() => deleteStudent(s)} className="p-1.5 rounded text-slate-500 hover:bg-red-50 hover:text-red-600" title="Delete">
+                        <button
+                          onClick={() => toggleStatus(s)}
+                          className="p-1.5 rounded text-slate-500 hover:bg-slate-100 hover:text-amber-600"
+                          title={s.is_active ? "Deactivate" : "Activate"}
+                        >
+                          <i
+                            className={`bi ${
+                              s.is_active ? "bi-pause-circle" : "bi-play-circle"
+                            }`}
+                          ></i>
+                        </button>
+                        <button
+                          onClick={() => deleteStudent(s)}
+                          className="p-1.5 rounded text-slate-500 hover:bg-red-50 hover:text-red-600"
+                          title="Delete"
+                        >
                           <i className="bi bi-trash"></i>
                         </button>
                       </div>
@@ -390,7 +431,9 @@ export default function Students() {
               >
                 <i className="bi bi-chevron-left"></i>
               </button>
-              <span className="px-3 text-slate-600">{currentPage} / {totalPages}</span>
+              <span className="px-3 text-slate-600">
+                {currentPage} / {totalPages}
+              </span>
               <button
                 disabled={currentPage >= totalPages}
                 onClick={() => setSkip(skip + limit)}
@@ -406,13 +449,19 @@ export default function Students() {
       {/* Create / Edit Modal */}
       {formOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setFormOpen(false)} />
+          <div
+            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            onClick={() => setFormOpen(false)}
+          />
           <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
             <div className="flex items-center justify-between mb-5">
               <h3 className="text-lg font-semibold text-slate-800">
                 {formMode === "create" ? "Add Student" : "Edit Student"}
               </h3>
-              <button onClick={() => setFormOpen(false)} className="text-slate-400 hover:text-slate-600">
+              <button
+                onClick={() => setFormOpen(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
                 <i className="bi bi-x-lg"></i>
               </button>
             </div>
@@ -503,7 +552,6 @@ export default function Students() {
                     className={`w-full px-3 py-2 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 ${
                       formErrors.department ? "border-red-400" : "border-slate-300"
                     }`}
-                    placeholder="e.g. Computer Science"
                   />
                   {formErrors.department && (
                     <p className="text-xs text-red-500 mt-1">{formErrors.department}</p>
@@ -538,7 +586,7 @@ export default function Students() {
                     onChange={handleFormChange}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
                   >
-                    <option value="">Prefer not to say</option>
+                    <option value="">Select…</option>
                     <option value="Male">Male</option>
                     <option value="Female">Female</option>
                     <option value="Other">Other</option>
@@ -546,7 +594,7 @@ export default function Students() {
                 </div>
               </div>
 
-              <div className="flex justify-end gap-3 pt-2">
+              <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setFormOpen(false)}
@@ -557,10 +605,10 @@ export default function Students() {
                 <button
                   type="submit"
                   disabled={formLoading}
-                  className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg disabled:opacity-60 flex items-center gap-2"
+                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-lg"
                 >
                   {formLoading && <i className="bi bi-arrow-repeat animate-spin"></i>}
-                  {formMode === "create" ? "Create Student" : "Save Changes"}
+                  {formMode === "create" ? "Create" : "Save Changes"}
                 </button>
               </div>
             </form>
@@ -571,11 +619,17 @@ export default function Students() {
       {/* Details Modal */}
       {detailsOpen && selected && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setDetailsOpen(false)} />
+          <div
+            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            onClick={() => setDetailsOpen(false)}
+          />
           <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-md p-6">
             <div className="flex items-center justify-between mb-5">
               <h3 className="text-lg font-semibold text-slate-800">Student Details</h3>
-              <button onClick={() => setDetailsOpen(false)} className="text-slate-400 hover:text-slate-600">
+              <button
+                onClick={() => setDetailsOpen(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
                 <i className="bi bi-x-lg"></i>
               </button>
             </div>
@@ -603,6 +657,16 @@ export default function Students() {
               ))}
             </div>
             <div className="mt-6 flex justify-end gap-2">
+              <button
+                onClick={() => {
+                  setDetailsOpen(false);
+                  navigate(`/face-registration/${selected.id}`);
+                }}
+                className="px-4 py-2 text-sm font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg"
+              >
+                <i className="bi bi-person-bounding-box mr-1"></i>
+                Register Face
+              </button>
               <button
                 onClick={() => {
                   setDetailsOpen(false);

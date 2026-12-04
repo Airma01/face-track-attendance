@@ -20,9 +20,15 @@ class Settings(BaseSettings):
     # Format: postgresql+psycopg2://user:password@host:port/dbname
     DATABASE_URL: str
 
-    # Optional: useful later for JWT / CORS
+    # JWT / auth
     SECRET_KEY: str = "change-me-in-production-use-openssl-rand-hex-32"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 24 hours
+
+    # Face recognition (Stage 5)
+    # Cosine similarity threshold for L2-normalized InsightFace (buffalo_l) embeddings.
+    # Range: 0.0 – 1.0. Higher = stricter (fewer false accepts, more false rejects).
+    # Practical starting value for ArcFace-style embeddings: 0.45
+    FACE_RECOGNITION_THRESHOLD: float = 0.45
 
     model_config = SettingsConfigDict(
         env_file=".env",

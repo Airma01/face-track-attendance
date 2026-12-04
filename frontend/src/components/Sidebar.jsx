@@ -4,7 +4,13 @@ import { useAuth } from "../context/AuthContext";
 const navItems = [
   { to: "/", icon: "bi-grid-1x2", label: "Dashboard", end: true },
   { to: "/students", icon: "bi-people", label: "Students" },
-  { to: "/face-registration", icon: "bi-person-plus", label: "Face Registration" },
+  // Face registration is per-student: this route redirects to /students
+  // so the admin can pick a student and open Register Face from there.
+  {
+    to: "/face-registration",
+    icon: "bi-person-bounding-box",
+    label: "Face Registration",
+  },
   { to: "/face-recognition", icon: "bi-camera-video", label: "Face Recognition" },
   { to: "/attendance", icon: "bi-calendar-check", label: "Attendance" },
   { to: "/attendance-history", icon: "bi-clock-history", label: "Attendance History" },
