@@ -1,7 +1,7 @@
 """
 FastAPI application entry point.
-Stage 1: root + health endpoints only.
-Routers will be registered in later stages.
+Stage 1: root + health endpoints.
+Stage 2: Admin authentication router registered.
 """
 
 from fastapi import FastAPI, status
@@ -9,23 +9,19 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import settings
 from app.database.connection import check_database_connection
-from app.database.connection import engine
-from app.database.base import Base
 
-# Import all models so SQLAlchemy knows about them
-from app.models.admin import Admin
-from app.models.student import Student
-from app.models.attendance import Attendance
-from app.models.face_embedding import FaceEmbedding
+# Routers
+from app.routers import auth
 
-# Create tables
-Base.metadata.create_all(bind=engine)
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
     description="Face recognition based student attendance management system (Admin-managed).",
     debug=settings.DEBUG,
 )
+
+# Mount authentication under /api
+app.include_router(auth.router, prefix="/api")
 
 
 @app.get("/", tags=["Root"])
@@ -56,7 +52,6 @@ def health():
 
 
 # Future stages will add:
-# from app.routers import auth, students, faces, attendance
-# app.include_router(auth.router)
-# app.include_router(students.router)
+# from app.routers import students, faces, attendance
+# app.include_router(students.router, prefix="/api")
 # ...
