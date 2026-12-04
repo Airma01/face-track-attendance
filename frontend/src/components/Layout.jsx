@@ -1,0 +1,33 @@
+import { useState } from "react";
+import { Outlet, useLocation } from "react-router-dom";
+import Sidebar from "./Sidebar";
+import Header from "./Header";
+
+const pageTitles = {
+  "/": "Dashboard",
+  "/students": "Students",
+  "/face-registration": "Face Registration",
+  "/face-recognition": "Face Recognition",
+  "/attendance": "Attendance",
+  "/attendance-history": "Attendance History",
+  "/reports": "Reports",
+  "/settings": "Settings",
+};
+
+export default function Layout() {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const location = useLocation();
+  const title = pageTitles[location.pathname] || "FaceTrack";
+
+  return (
+    <div className="flex h-screen bg-slate-50 overflow-hidden">
+      <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <Header title={title} onMenuClick={() => setSidebarOpen(true)} />
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}
