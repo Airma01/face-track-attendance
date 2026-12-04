@@ -12,7 +12,7 @@ from app.database.connection import check_database_connection
 
 # Routers
 from app.routers import auth
-
+from app.routers import auth, students   # add students
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
@@ -22,7 +22,9 @@ app = FastAPI(
 
 # Mount authentication under /api
 app.include_router(auth.router, prefix="/api")
-
+# ...
+app.include_router(auth.router, prefix="/api")
+app.include_router(students.router, prefix="/api")
 
 @app.get("/", tags=["Root"])
 def root():

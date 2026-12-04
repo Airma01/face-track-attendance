@@ -1,6 +1,6 @@
 """
 Student model – institutional profile data only.
-Face embeddings are stored in a separate table.
+Face embeddings are stored in a separate table (Stage 4).
 """
 
 from datetime import datetime
@@ -22,13 +22,15 @@ class Student(Base):
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     student_id: Mapped[str] = mapped_column(
         String(50), unique=True, nullable=False, index=True
-    )  # institutional ID (e.g. "CS-2023-045")
+    )
     first_name: Mapped[str] = mapped_column(String(100), nullable=False)
     last_name: Mapped[str] = mapped_column(String(100), nullable=False)
-    email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
-    department: Mapped[str] = mapped_column(String(100), nullable=False)
+    email: Mapped[Optional[str]] = mapped_column(String(255), unique=True, nullable=True, index=True)
+    phone: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
+    department: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     year_of_study: Mapped[int] = mapped_column(Integer, nullable=False)
-    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    gender: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -36,7 +38,7 @@ class Student(Base):
         DateTime(timezone=True), onupdate=func.now(), nullable=True
     )
 
-    # Relationships
+    # Relationships – ready for Stage 4 (Face Registration)
     face_embeddings: Mapped[List["FaceEmbedding"]] = relationship(
         "FaceEmbedding",
         back_populates="student",
