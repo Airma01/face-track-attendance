@@ -26,6 +26,7 @@ from app.schemas.attendance import (
     AttendanceStudentInfo,
     AttendanceSummaryResponse,
     SessionSummary,
+    MultiAttendanceRecognizeResponse,
 )
 from app.services import attendance_service
 from app.services import student_service
@@ -270,8 +271,13 @@ async def recognize_and_record(
 
     try:
         result = attendance_service.record_attendance_from_recognition(
-            db, session_id, image_bytes
+            db, session_id, image_bytes, current_admin.id
         )
+    except PermissionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(exc),
+        ) from exc
     except ValueError as exc:
         msg = str(exc)
         if "not found" in msg.lower():
@@ -316,6 +322,44 @@ async def recognize_and_record(
         similarity=result.get("similarity"),
         message=result["message"],
     )
+
+
+@router.post(
+    "/recognize-multi/{session_id}",
+    response_model=MultiAttendanceRecognizeResponse,
+    summary="Detect and process attendance for every face in a webcam frame",
+)
+async def recognize_and_record_multi(
+    session_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    current_admin: CurrentAdmin,
+    file: UploadFile = File(..., description="Webcam frame (JPEG/PNG/WebP)"),
+):
+    image_bytes = await _read_and_validate_image(file)
+    try:
+        result = await run_in_threadpool(
+            attendance_service.record_attendance_from_multi_face_frame,
+            db,
+            session_id,
+            image_bytes,
+            current_admin.id,
+        )
+    except PermissionError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(exc),
+        ) from exc
+    except ValueError as exc:
+        msg = str(exc)
+        if "not found" in msg.lower():
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=msg) from exc
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=msg) from exc
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    return result
 
 
 @router.get(

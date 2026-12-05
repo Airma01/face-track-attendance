@@ -64,3 +64,24 @@ class FaceRecognizeResponse(BaseModel):
         description="Cosine similarity of the best match (0–1). None if no comparison ran.",
     )
     message: str
+
+
+class MultiDetectedFace(BaseModel):
+    person_id: Optional[int] = None
+    student_id: Optional[str] = None
+    student_name: Optional[str] = None
+    similarity_score: Optional[float] = None
+    recognition_status: str
+    bounding_box: list[float]
+    det_score: float = 0.0
+    message: str
+
+
+class MultiFaceRecognizeResponse(BaseModel):
+    width: int
+    height: int
+    detected_faces: int
+    recognized_count: int
+    unknown_count: int
+    faces: list[MultiDetectedFace]
+    unknown_faces: list[MultiDetectedFace]

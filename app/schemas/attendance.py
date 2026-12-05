@@ -114,12 +114,40 @@ class AttendanceRecognizeResponse(BaseModel):
 
 class DetectedFace(BaseModel):
     bbox: List[float]
+    det_score: float = 0.0
 
 
 class FaceDetectionResponse(BaseModel):
     width: int
     height: int
     faces: List[DetectedFace]
+
+
+class MultiAttendanceFaceResult(BaseModel):
+    person_id: Optional[int] = None
+    student_id: Optional[str] = None
+    student_name: Optional[str] = None
+    similarity_score: Optional[float] = None
+    recognition_status: str
+    bounding_box: List[float]
+    det_score: float = 0.0
+    attendance_recorded: bool = False
+    duplicate: bool = False
+    eligible: bool = True
+    attendance: Optional[AttendanceRecordRead] = None
+    message: str
+
+
+class MultiAttendanceRecognizeResponse(BaseModel):
+    width: int
+    height: int
+    detected_faces: int
+    recognized_count: int
+    unknown_count: int
+    attendance_recorded_count: int
+    duplicate_count: int
+    faces: List[MultiAttendanceFaceResult]
+    unknown_faces: List[MultiAttendanceFaceResult]
 
 
 class SessionSummary(BaseModel):

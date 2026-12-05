@@ -100,11 +100,56 @@ def detect_faces(
         "width": w,
         "height": h,
         "faces": [
-            {"bbox": face.bbox.astype(float).tolist()}
+            {
+                "bbox": face.bbox.astype(float).tolist(),
+                "det_score": float(face.det_score) if face.det_score is not None else 0.0,
+            }
             for face in faces
             if face.bbox is not None
         ],
     }
+
+
+def extract_multi_embeddings(
+    image_bytes: bytes,
+    max_image_side: int = 1920,
+) -> Dict[str, Any]:
+    """
+    Detect every face in an image and extract a separate normalized 512-D
+    embedding for each face.
+    """
+    img = _prepare_image(image_bytes, max_image_side)
+    h, w = img.shape[:2]
+    faces = get_face_app().get(img)
+
+    detected: list[Dict[str, Any]] = []
+    for face in faces:
+        bbox = face.bbox.astype(float).tolist() if face.bbox is not None else None
+        det_score = float(face.det_score) if face.det_score is not None else 0.0
+        if bbox is None or det_score < 0.3:
+            continue
+        embedding = face.normed_embedding
+        if embedding is None:
+            raw = face.embedding
+            if raw is None:
+                continue
+            norm = np.linalg.norm(raw)
+            if norm < 1e-6:
+                continue
+            embedding = raw / norm
+        embedding = np.asarray(embedding, dtype=np.float64).ravel()
+        if embedding.shape != (EMBEDDING_DIM,) or not np.isfinite(embedding).all():
+            continue
+        embedding = embedding / max(float(np.linalg.norm(embedding)), 1e-12)
+        detected.append(
+            {
+                "bbox": bbox,
+                "det_score": det_score,
+                "embedding": embedding.tolist(),
+            }
+        )
+
+    return {"width": w, "height": h, "faces": detected}
 
 
 def extract_embedding(

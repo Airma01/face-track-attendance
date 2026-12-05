@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useParams, Link } from "react-router-dom";
 import API from "../config/API";
-import { detectFaceFrame } from "../utils/faceDetection";
+import { recognizeMultiAttendanceFrame } from "../utils/faceDetection";
 import CameraCapture from "../components/CameraCapture";
 import Toast from "../components/Toast";
 
@@ -23,6 +23,7 @@ export default function TakeAttendance() {
   const [toast, setToast] = useState({ message: "", type: "success" });
   const [capturedBlob, setCapturedBlob] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
+  const [liveResult, setLiveResult] = useState(null);
 
   const showToast = (message, type = "success") => setToast({ message, type });
 
@@ -74,6 +75,17 @@ export default function TakeAttendance() {
     setCapturedBlob(null);
     setResult(null);
   };
+
+  const handleLiveDetectionResult = useCallback((data) => {
+    setLiveResult(data);
+    if (
+      data.attendance_recorded_count > 0 ||
+      data.duplicate_count > 0
+    ) {
+      loadRecords();
+      loadSession();
+    }
+  }, [loadRecords, loadSession]);
 
   const handleRecognize = async () => {
     if (!capturedBlob || !session || session.status !== "active") return;
@@ -233,6 +245,30 @@ export default function TakeAttendance() {
         )}
       </div>
 
+      {liveResult && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {[
+            ["Detected faces", liveResult.detected_faces ?? 0, "bi-camera"],
+            ["Recognized", liveResult.recognized_count ?? 0, "bi-person-check"],
+            ["Unknown", liveResult.unknown_count ?? 0, "bi-person-x"],
+            ["Present", session.record_count ?? 0, "bi-people"],
+          ].map(([label, value, icon]) => (
+            <div
+              key={label}
+              className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                  {label}
+                </span>
+                <i className={`bi ${icon} text-slate-400`}></i>
+              </div>
+              <p className="mt-2 text-2xl font-semibold text-slate-800">{value}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
           <h2 className="text-sm font-semibold text-slate-700 uppercase tracking-wide">
@@ -242,7 +278,10 @@ export default function TakeAttendance() {
           {!previewUrl ? (
             <CameraCapture
               onCapture={handleCapture}
-              onFaceDetection={detectFaceFrame}
+              onFaceDetection={(blob, signal) =>
+                recognizeMultiAttendanceFrame(sessionId, blob, signal)
+              }
+              onDetectionResult={handleLiveDetectionResult}
               disabled={!isActive || processing}
             />
           ) : (

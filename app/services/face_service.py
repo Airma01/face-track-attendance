@@ -25,6 +25,16 @@ def get_embedding_by_student_id(db: Session, student_id: int) -> Optional[FaceEm
     )
 
 
+def get_embeddings_by_student_id(db: Session, student_id: int) -> list[FaceEmbedding]:
+    """Return every registered face sample for a student."""
+    return (
+        db.query(FaceEmbedding)
+        .filter(FaceEmbedding.student_id == student_id)
+        .order_by(FaceEmbedding.created_at.desc())
+        .all()
+    )
+
+
 def student_has_face(db: Session, student_id: int) -> bool:
     return get_embedding_by_student_id(db, student_id) is not None
 
@@ -71,10 +81,11 @@ def delete_face_for_student(db: Session, student_id: int) -> bool:
     Returns True if a record was deleted, False if none existed.
     Does not delete the student.
     """
-    record = get_embedding_by_student_id(db, student_id)
-    if record is None:
+    records = get_embeddings_by_student_id(db, student_id)
+    if not records:
         return False
-    db.delete(record)
+    for record in records:
+        db.delete(record)
     db.commit()
 
     try:

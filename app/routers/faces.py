@@ -14,6 +14,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.database.connection import get_db
 from app.schemas.face import (
@@ -22,6 +23,7 @@ from app.schemas.face import (
     FaceRegisterResponse,
     FaceRegistrationStatus,
     RecognizedStudentInfo,
+    MultiFaceRecognizeResponse,
 )
 from app.services import face_service
 from app.services import face_recognition_service
@@ -78,15 +80,6 @@ async def register_student_face(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Student not found",
-        )
-
-    if face_service.student_has_face(db, student_id):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=(
-                "This student already has a registered face. "
-                "Delete the existing registration first if you want to replace it."
-            ),
         )
 
     image_bytes = await _read_and_validate_image(file)
@@ -233,3 +226,28 @@ async def recognize_face(
         similarity=result.similarity,
         message=result.message,
     )
+
+
+@router.post(
+    "/recognize-multi",
+    response_model=MultiFaceRecognizeResponse,
+    summary="Detect and recognize all faces in an uploaded frame",
+)
+async def recognize_multi_face(
+    db: Annotated[Session, Depends(get_db)],
+    current_admin: CurrentAdmin,
+    file: UploadFile = File(..., description="Camera frame (JPEG/PNG/WebP)"),
+):
+    image_bytes = await _read_and_validate_image(file)
+    try:
+        result = await run_in_threadpool(
+            face_recognition_service.recognize_multi_faces,
+            db,
+            image_bytes,
+        )
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    return result

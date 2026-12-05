@@ -187,6 +187,7 @@ def record_attendance_from_recognition(
     db: Session,
     session_id: int,
     image_bytes: bytes,
+    admin_id: Optional[int] = None,
 ) -> dict:
     session = get_session_by_id(db, session_id)
     if session is None:
@@ -197,6 +198,8 @@ def record_attendance_from_recognition(
             f"Cannot record attendance: session is '{session.status}' "
             "(must be 'active')"
         )
+    if session.created_by is not None and admin_id is not None and session.created_by != admin_id:
+        raise PermissionError("You do not own this attendance session")
 
     # Stage 5 recognition — reused, not reimplemented
     result = face_recognition_service.recognize_face(db, image_bytes)
@@ -333,6 +336,153 @@ def record_attendance_from_recognition(
         "similarity": result.similarity,
         "message": "Attendance recorded successfully",
     }
+
+
+def record_attendance_from_multi_face_frame(
+    db: Session,
+    session_id: int,
+    image_bytes: bytes,
+    admin_id: Optional[int] = None,
+) -> dict:
+    """Recognize every face and safely record each eligible unique student."""
+    session = get_session_by_id(db, session_id)
+    if session is None:
+        raise ValueError("Attendance session not found")
+    if session.status != "active":
+        raise ValueError(
+            f"Cannot record attendance: session is '{session.status}' "
+            "(must be 'active')"
+        )
+    if session.created_by is not None and admin_id is not None and session.created_by != admin_id:
+        raise PermissionError("You do not own this attendance session")
+
+    recognition = face_recognition_service.recognize_multi_faces(db, image_bytes)
+    now = datetime.now(timezone.utc)
+    seen_student_ids: set[int] = set()
+    new_records: list[Attendance] = []
+
+    for face in recognition["faces"]:
+        result = dict(face)
+        result.update(
+            attendance_recorded=False,
+            duplicate=False,
+            eligible=True,
+            attendance=None,
+        )
+
+        if result["recognition_status"] != "recognized" or result["person_id"] is None:
+            result["eligible"] = False
+            face.update(result)
+            continue
+
+        student = db.query(Student).filter(Student.id == result["person_id"]).first()
+        if student is None:
+            result["recognition_status"] = "unknown"
+            result["eligible"] = False
+            result["message"] = "Recognized student no longer exists"
+            face.update(result)
+            continue
+
+        eligible, reason = is_student_eligible(db, student, session)
+        if not eligible:
+            result["eligible"] = False
+            result["message"] = reason
+            face.update(result)
+            continue
+
+        if student.id in seen_student_ids:
+            result["duplicate"] = True
+            result["message"] = "Attendance already identified in this frame"
+            face.update(result)
+            continue
+        seen_student_ids.add(student.id)
+
+        existing = get_existing_attendance(db, session.id, student.id)
+        if existing is not None:
+            result["duplicate"] = True
+            result["attendance"] = {
+                "id": existing.id,
+                "session_id": existing.session_id,
+                "student_id": existing.student_id,
+                "attendance_date": existing.attendance_date,
+                "check_in_time": existing.check_in_time,
+                "status": existing.status,
+                "recognition_similarity": existing.recognition_similarity,
+                "recognition_method": existing.recognition_method,
+                "created_at": existing.created_at,
+            }
+            result["message"] = "Attendance already recorded for this session"
+            face.update(result)
+            continue
+
+        record = Attendance(
+            session_id=session.id,
+            student_id=student.id,
+            attendance_date=session.session_date,
+            check_in_time=now,
+            status="present",
+            recognition_similarity=result["similarity_score"],
+            recognition_method="face",
+        )
+        db.add(record)
+        new_records.append(record)
+        face.update(
+            {
+                "attendance_recorded": True,
+                "duplicate": False,
+                "eligible": True,
+                "message": "Attendance recorded successfully",
+            }
+        )
+
+    try:
+        db.commit()
+        for record in new_records:
+            db.refresh(record)
+    except IntegrityError:
+        db.rollback()
+        for face in recognition["faces"]:
+            if not face.get("attendance_recorded") or face.get("person_id") is None:
+                continue
+            existing = get_existing_attendance(db, session.id, face["person_id"])
+            face["attendance_recorded"] = False
+            face["duplicate"] = existing is not None
+            face["message"] = "Attendance already recorded for this session"
+
+    attendance_recorded_count = sum(
+        1 for face in recognition["faces"] if face.get("attendance_recorded")
+    )
+    duplicate_count = sum(
+        1 for face in recognition["faces"] if face.get("duplicate")
+    )
+
+    for face in recognition["faces"]:
+        if face.get("attendance_recorded"):
+            person_id = face["person_id"]
+            record = (
+                db.query(Attendance)
+                .filter(
+                    Attendance.session_id == session.id,
+                    Attendance.student_id == person_id,
+                )
+                .first()
+            )
+            if record is not None:
+                face["attendance"] = {
+                    "id": record.id,
+                    "session_id": record.session_id,
+                    "student_id": record.student_id,
+                    "attendance_date": record.attendance_date,
+                    "check_in_time": record.check_in_time,
+                    "status": record.status,
+                    "recognition_similarity": record.recognition_similarity,
+                    "recognition_method": record.recognition_method,
+                    "created_at": record.created_at,
+                }
+
+    recognition["attendance_recorded_count"] = attendance_recorded_count
+    recognition["duplicate_count"] = duplicate_count
+    return recognition
 
 
 def list_session_records(

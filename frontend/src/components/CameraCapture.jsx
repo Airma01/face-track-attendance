@@ -45,6 +45,7 @@ function getFaceBoxStyle(bbox, frameWidth, frameHeight, video) {
 export default function CameraCapture({
   onCapture,
   onFaceDetection,
+  onDetectionResult,
   disabled = false,
 }) {
   const videoRef = useRef(null);
@@ -130,6 +131,7 @@ export default function CameraCapture({
           })),
           checked: true,
         });
+        if (onDetectionResult) onDetectionResult(result);
         setDetectionError("");
       } catch (err) {
         if (cancelled || err.name === "AbortError" || err.code === "ERR_CANCELED") {
@@ -154,7 +156,7 @@ export default function CameraCapture({
       window.clearInterval(timer);
       controller?.abort();
     };
-  }, [cameraOn, onFaceDetection]);
+  }, [cameraOn, onFaceDetection, onDetectionResult]);
 
   const startCamera = async () => {
     setError("");
@@ -235,9 +237,20 @@ export default function CameraCapture({
               <div
                 key={index}
                 aria-label="Detected face"
-                className="pointer-events-none absolute rounded-md border-2 border-emerald-400 shadow-[0_0_0_1px_rgba(0,0,0,0.3)]"
+                className={`pointer-events-none absolute rounded-md border-2 shadow-[0_0_0_1px_rgba(0,0,0,0.3)] ${
+                  face.recognition_status === "recognized"
+                    ? "border-emerald-400"
+                    : "border-amber-400"
+                }`}
                 style={face.style}
-              />
+              >
+                {(face.student_name || face.recognition_status === "unknown") && (
+                  <span className="absolute left-0 -top-6 whitespace-nowrap rounded bg-slate-950/80 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                    {face.student_name ||
+                      (face.recognition_status === "unknown" ? "Unknown" : "")}
+                  </span>
+                )}
+              </div>
             ) : null;
           })}
         {!cameraOn && (
@@ -255,9 +268,9 @@ export default function CameraCapture({
         <p className="text-xs text-slate-500" role="status">
           {detectionError ||
             (detection.faces.length === 1
-              ? "Face detected"
+              ? "1 face detected"
               : detection.faces.length > 1
-              ? `${detection.faces.length} faces detected. Keep only one person in frame.`
+              ? `${detection.faces.length} faces detected`
               : detection.checked
               ? "No face detected. Center your face in the camera."
               : "Looking for a face…")}

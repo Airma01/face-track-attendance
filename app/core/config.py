@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     # Range: 0.0 – 1.0. Higher = stricter (fewer false accepts, more false rejects).
     # Practical starting value for ArcFace-style embeddings: 0.45
     FACE_RECOGNITION_THRESHOLD: float = 0.45
+    # If the top two gallery identities are this close, treat the match as ambiguous.
+    FACE_RECOGNITION_AMBIGUITY_MARGIN: float = 0.03
 
     model_config = SettingsConfigDict(
         env_file=".env",

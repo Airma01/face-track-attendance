@@ -44,6 +44,17 @@ class RecognitionResult:
     message: str
 
 
+@dataclass
+class MultiRecognitionResult:
+    person_id: Optional[int]
+    student_id: Optional[str]
+    student_name: Optional[str]
+    similarity_score: Optional[float]
+    recognition_status: str
+    bounding_box: List[float]
+    det_score: float
+
+
 # ---------------------------------------------------------------------------
 # Simple in-memory gallery cache (no Redis)
 # Invalidated whenever a face is registered or deleted.
@@ -166,3 +177,109 @@ def recognize_face(db: Session, image_bytes: bytes) -> RecognitionResult:
         similarity=round(best_score, 4),
         message="Unknown person",
     )
+
+
+def recognize_multi_faces(db: Session, image_bytes: bytes) -> dict:
+    """Detect and independently recognize every valid face in one image."""
+    from app.utils.face_utils import extract_multi_embeddings
+
+    frame = extract_multi_embeddings(image_bytes)
+    _, gallery, students = _get_gallery(db)
+    threshold = float(settings.FACE_RECOGNITION_THRESHOLD)
+    ambiguity_margin = float(settings.FACE_RECOGNITION_AMBIGUITY_MARGIN)
+
+    results: List[dict] = []
+    unknown_results: List[dict] = []
+
+    for face in frame["faces"]:
+        query = np.asarray(face["embedding"], dtype=np.float64)
+        bbox = face["bbox"]
+        det_score = float(face["det_score"])
+
+        if gallery.shape[0] == 0:
+            item = {
+                "person_id": None,
+                "student_id": None,
+                "student_name": None,
+                "similarity_score": None,
+                "recognition_status": "unknown",
+                "bounding_box": bbox,
+                "det_score": det_score,
+                "message": "No registered faces in the system",
+            }
+            unknown_results.append(item)
+            results.append(item)
+            continue
+
+        scores = cosine_similarity_matrix(query, gallery)
+        ranked = np.argsort(scores)[::-1]
+        best_identity_score: dict[int, float] = {}
+        best_identity_index: dict[int, int] = {}
+        for gallery_index in ranked:
+            student = students[int(gallery_index)]
+            score = float(scores[int(gallery_index)])
+            if student.id not in best_identity_score:
+                best_identity_score[student.id] = score
+                best_identity_index[student.id] = int(gallery_index)
+
+        identity_ids = list(best_identity_score)
+        identity_ids.sort(key=lambda student_id: best_identity_score[student_id], reverse=True)
+        best_student_id = identity_ids[0]
+        best_idx = best_identity_index[best_student_id]
+        best_score = best_identity_score[best_student_id]
+        second_score = (
+            best_identity_score[identity_ids[1]] if len(identity_ids) > 1 else -1.0
+        )
+
+        best_student = students[best_idx]
+        if best_score >= threshold:
+            if len(identity_ids) > 1 and best_score - second_score < ambiguity_margin:
+                item_status = "unknown"
+                item = {
+                    "person_id": None,
+                    "student_id": None,
+                    "student_name": None,
+                    "similarity_score": round(best_score, 4),
+                    "recognition_status": item_status,
+                    "bounding_box": bbox,
+                    "det_score": det_score,
+                    "message": "Ambiguous match",
+                }
+            else:
+                item_status = "recognized"
+                item = {
+                    "person_id": best_student.id,
+                    "student_id": best_student.student_id,
+                    "student_name": f"{best_student.first_name} {best_student.last_name}".strip(),
+                    "similarity_score": round(best_score, 4),
+                    "recognition_status": item_status,
+                    "bounding_box": bbox,
+                    "det_score": det_score,
+                    "message": "Student recognized successfully",
+                }
+        else:
+            item_status = "unknown"
+            item = {
+                "person_id": None,
+                "student_id": None,
+                "student_name": None,
+                "similarity_score": round(best_score, 4),
+                "recognition_status": item_status,
+                "bounding_box": bbox,
+                "det_score": det_score,
+                "message": "Unknown person",
+            }
+
+        if item_status == "unknown":
+            unknown_results.append(item)
+        results.append(item)
+
+    return {
+        "width": frame["width"],
+        "height": frame["height"],
+        "detected_faces": len(frame["faces"]),
+        "recognized_count": sum(1 for item in results if item["recognition_status"] == "recognized"),
+        "unknown_count": len(unknown_results),
+        "faces": results,
+        "unknown_faces": unknown_results,
+    }
