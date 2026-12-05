@@ -19,7 +19,7 @@ from app.database.connection import check_database_connection
 
 # Routers
 from app.routers import auth, students, faces
-
+from app.routers import auth, students, faces, attendance
 logger = logging.getLogger(__name__)
 
 
@@ -63,7 +63,10 @@ app.add_middleware(
 app.include_router(auth.router, prefix="/api")
 app.include_router(students.router, prefix="/api")
 app.include_router(faces.router, prefix="/api")
-
+app.include_router(auth.router, prefix="/api")
+app.include_router(students.router, prefix="/api")
+app.include_router(faces.router, prefix="/api")
+app.include_router(attendance.router, prefix="/api")
 
 @app.get("/", tags=["Root"])
 def root():

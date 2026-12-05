@@ -1,26 +1,120 @@
 """
-Pydantic schemas for Attendance (Stage 3 will flesh these out).
+Pydantic schemas for Attendance Session and Attendance records (Stage 6).
 """
 
 from datetime import date, time, datetime
-from typing import Optional
+from typing import Optional, List
 
-from pydantic import BaseModel, ConfigDict
-
-
-class AttendanceBase(BaseModel):
-    student_id: int
-    attendance_date: date
-    check_in_time: Optional[time] = None
-    status: str = "present"
+from pydantic import BaseModel, ConfigDict, Field
 
 
-class AttendanceCreate(AttendanceBase):
+class AttendanceSessionBase(BaseModel):
+    title: str = Field(..., min_length=1, max_length=200)
+    course_name: Optional[str] = Field(None, max_length=150)
+    department: Optional[str] = Field(None, max_length=100)
+    session_date: date
+    start_time: Optional[time] = None
+    end_time: Optional[time] = None
+    notes: Optional[str] = None
+
+
+class AttendanceSessionCreate(AttendanceSessionBase):
     pass
 
 
-class AttendanceRead(AttendanceBase):
+class AttendanceSessionUpdate(BaseModel):
+    title: Optional[str] = Field(None, min_length=1, max_length=200)
+    course_name: Optional[str] = Field(None, max_length=150)
+    department: Optional[str] = Field(None, max_length=100)
+    session_date: Optional[date] = None
+    start_time: Optional[time] = None
+    end_time: Optional[time] = None
+    notes: Optional[str] = None
+
+
+class AttendanceSessionStatusUpdate(BaseModel):
+    status: str = Field(
+        ...,
+        pattern="^(scheduled|active|completed|cancelled)$",
+        description="scheduled | active | completed | cancelled",
+    )
+
+
+class AttendanceSessionRead(AttendanceSessionBase):
     id: int
+    status: str
+    created_by: Optional[int] = None
     created_at: datetime
+    updated_at: Optional[datetime] = None
+    record_count: Optional[int] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class AttendanceSessionListResponse(BaseModel):
+    items: List[AttendanceSessionRead]
+    total: int
+    skip: int
+    limit: int
+
+
+class AttendanceStudentInfo(BaseModel):
+    id: int
+    student_id: str
+    first_name: str
+    last_name: str
+    department: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AttendanceRecordRead(BaseModel):
+    id: int
+    session_id: int
+    student_id: int
+    attendance_date: date
+    check_in_time: Optional[datetime] = None
+    status: str
+    recognition_similarity: Optional[float] = None
+    recognition_method: str
+    created_at: datetime
+    student: Optional[AttendanceStudentInfo] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AttendanceRecordListResponse(BaseModel):
+    items: List[AttendanceRecordRead]
+    total: int
+    skip: int
+    limit: int
+    session: Optional[AttendanceSessionRead] = None
+
+
+class AttendanceRecognizeResponse(BaseModel):
+    recognized: bool
+    attendance_recorded: bool
+    duplicate: bool = False
+    student: Optional[AttendanceStudentInfo] = None
+    attendance: Optional[AttendanceRecordRead] = None
+    similarity: Optional[float] = None
+    message: str
+
+
+class SessionSummary(BaseModel):
+    session_id: int
+    title: str
+    session_date: date
+    department: Optional[str] = None
+    status: str
+    present_count: int
+    total_eligible: Optional[int] = None
+    attendance_percentage: Optional[float] = None
+
+
+class AttendanceSummaryResponse(BaseModel):
+    total_sessions: int
+    active_sessions: int
+    total_present_today: int
+    total_students: int
+    sessions: List[SessionSummary] = []
