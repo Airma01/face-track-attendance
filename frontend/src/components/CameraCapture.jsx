@@ -1,20 +1,67 @@
 import { useRef, useState, useEffect, useCallback } from "react";
 
+function getFaceBoxStyle(bbox, frameWidth, frameHeight, video) {
+  if (
+    !video ||
+    !frameWidth ||
+    !frameHeight ||
+    !video.clientWidth ||
+    !video.clientHeight ||
+    !Array.isArray(bbox) ||
+    bbox.length !== 4
+  ) {
+    return null;
+  }
+
+  const [x1, y1, x2, y2] = bbox;
+  const scale = Math.max(
+    video.clientWidth / frameWidth,
+    video.clientHeight / frameHeight
+  );
+  const cropX = (frameWidth * scale - video.clientWidth) / 2;
+  const cropY = (frameHeight * scale - video.clientHeight) / 2;
+  const left = Math.max(0, (x1 * scale - cropX) / video.clientWidth);
+  const top = Math.max(0, (y1 * scale - cropY) / video.clientHeight);
+  const right = Math.min(1, (x2 * scale - cropX) / video.clientWidth);
+  const bottom = Math.min(1, (y2 * scale - cropY) / video.clientHeight);
+
+  if (right <= left || bottom <= top) return null;
+  return {
+    left: `${left * 100}%`,
+    top: `${top * 100}%`,
+    width: `${(right - left) * 100}%`,
+    height: `${(bottom - top) * 100}%`,
+  };
+}
+
 /**
  * Reusable webcam capture component.
  *
  * Props:
  *   onCapture(blob) – called with a JPEG Blob when the user captures a frame
  *   disabled        – disable controls while parent is busy
+ *   onFaceDetection – optional async callback to detect faces in sampled frames
  */
-export default function CameraCapture({ onCapture, disabled = false }) {
+export default function CameraCapture({
+  onCapture,
+  onFaceDetection,
+  disabled = false,
+}) {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
+  const detectionCanvasRef = useRef(null);
   const streamRef = useRef(null);
 
   const [cameraOn, setCameraOn] = useState(false);
   const [error, setError] = useState("");
   const [starting, setStarting] = useState(false);
+  const [detection, setDetection] = useState({
+    width: 0,
+    height: 0,
+    faces: [],
+    checked: false,
+  });
+  const [detectionError, setDetectionError] = useState("");
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
@@ -34,8 +81,85 @@ export default function CameraCapture({ onCapture, disabled = false }) {
     };
   }, [stopCamera]);
 
+  useEffect(() => {
+    if (!cameraOn || !onFaceDetection) return undefined;
+
+    let cancelled = false;
+    let detecting = false;
+    let detectionFailed = false;
+    let controller;
+
+    const detectFrame = async () => {
+      const video = videoRef.current;
+      const canvas = detectionCanvasRef.current;
+      if (!video || !canvas || !video.videoWidth || detecting || detectionFailed) {
+        return;
+      }
+
+      detecting = true;
+      controller = new AbortController();
+      try {
+        const scale = Math.min(1, 480 / video.videoWidth);
+        const width = Math.round(video.videoWidth * scale);
+        const height = Math.round(video.videoHeight * scale);
+        canvas.width = width;
+        canvas.height = height;
+
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("Could not prepare a frame for detection.");
+        context.drawImage(video, 0, 0, width, height);
+        const blob = await new Promise((resolve) =>
+          canvas.toBlob(resolve, "image/jpeg", 0.75)
+        );
+        if (!blob) throw new Error("Could not prepare a frame for detection.");
+
+        const result = await onFaceDetection(blob, controller.signal);
+        if (cancelled) return;
+        const faces = result.faces || [];
+        setDetection({
+          width: result.width,
+          height: result.height,
+          faces: faces.map((face) => ({
+            ...face,
+            style: getFaceBoxStyle(
+              face.bbox,
+              result.width,
+              result.height,
+              videoRef.current
+            ),
+          })),
+          checked: true,
+        });
+        setDetectionError("");
+      } catch (err) {
+        if (cancelled || err.name === "AbortError" || err.code === "ERR_CANCELED") {
+          return;
+        }
+        detectionFailed = true;
+        const detail = err.response?.data?.detail;
+        setDetectionError(
+          (Array.isArray(detail) ? detail.map((item) => item.msg).join(", ") : detail) ||
+            err.message ||
+            "Live face detection failed."
+        );
+      } finally {
+        detecting = false;
+      }
+    };
+
+    detectFrame();
+    const timer = window.setInterval(detectFrame, 1000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      controller?.abort();
+    };
+  }, [cameraOn, onFaceDetection]);
+
   const startCamera = async () => {
     setError("");
+    setDetectionError("");
+    setDetection({ width: 0, height: 0, faces: [], checked: false });
     setStarting(true);
     try {
       // Prefer front camera when available
@@ -105,6 +229,17 @@ export default function CameraCapture({ onCapture, disabled = false }) {
           muted
           className={`w-full h-full object-cover ${cameraOn ? "block" : "hidden"}`}
         />
+        {cameraOn &&
+          detection.faces.map((face, index) => {
+            return face.style ? (
+              <div
+                key={index}
+                aria-label="Detected face"
+                className="pointer-events-none absolute rounded-md border-2 border-emerald-400 shadow-[0_0_0_1px_rgba(0,0,0,0.3)]"
+                style={face.style}
+              />
+            ) : null;
+          })}
         {!cameraOn && (
           <div className="text-center text-slate-400 p-6">
             <i className="bi bi-camera-video text-4xl block mb-2"></i>
@@ -113,7 +248,21 @@ export default function CameraCapture({ onCapture, disabled = false }) {
         )}
         {/* Hidden canvas used for capture */}
         <canvas ref={canvasRef} className="hidden" />
+        <canvas ref={detectionCanvasRef} className="hidden" />
       </div>
+
+      {cameraOn && onFaceDetection && (
+        <p className="text-xs text-slate-500" role="status">
+          {detectionError ||
+            (detection.faces.length === 1
+              ? "Face detected"
+              : detection.faces.length > 1
+              ? `${detection.faces.length} faces detected. Keep only one person in frame.`
+              : detection.checked
+              ? "No face detected. Center your face in the camera."
+              : "Looking for a face…")}
+        </p>
+      )}
 
       {error && (
         <div className="flex items-start gap-2 text-sm text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">

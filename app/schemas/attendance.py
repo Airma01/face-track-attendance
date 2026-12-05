@@ -112,6 +112,16 @@ class AttendanceRecognizeResponse(BaseModel):
     message: str
 
 
+class DetectedFace(BaseModel):
+    bbox: List[float]
+
+
+class FaceDetectionResponse(BaseModel):
+    width: int
+    height: int
+    faces: List[DetectedFace]
+
+
 class SessionSummary(BaseModel):
     session_id: int
     title: str

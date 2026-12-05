@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import API from "../config/API";
+import { detectFaceFrame } from "../utils/faceDetection";
 import CameraCapture from "../components/CameraCapture";
 import Toast from "../components/Toast";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -264,7 +265,11 @@ export default function FaceRegistration() {
           </p>
 
           {!capturedBlob ? (
-            <CameraCapture onCapture={handleCapture} disabled={registering} />
+            <CameraCapture
+              onCapture={handleCapture}
+              onFaceDetection={detectFaceFrame}
+              disabled={registering}
+            />
           ) : (
             <div className="space-y-4">
               <div className="relative bg-slate-900 rounded-xl overflow-hidden aspect-video flex items-center justify-center">

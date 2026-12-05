@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import API from "../config/API";
+import { detectFaceFrame } from "../utils/faceDetection";
 import CameraCapture from "../components/CameraCapture";
 import Toast from "../components/Toast";
 
@@ -103,7 +104,11 @@ export default function FaceRecognition() {
         </h3>
 
         {!capturedBlob ? (
-          <CameraCapture onCapture={handleCapture} disabled={recognizing} />
+          <CameraCapture
+            onCapture={handleCapture}
+            onFaceDetection={detectFaceFrame}
+            disabled={recognizing}
+          />
         ) : (
           <div className="space-y-4">
             <div className="relative bg-slate-900 rounded-xl overflow-hidden aspect-video flex items-center justify-center">

@@ -10,6 +10,7 @@ from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.database.connection import get_db
 from app.schemas.attendance import (
@@ -21,6 +22,7 @@ from app.schemas.attendance import (
     AttendanceRecordRead,
     AttendanceRecordListResponse,
     AttendanceRecognizeResponse,
+    FaceDetectionResponse,
     AttendanceStudentInfo,
     AttendanceSummaryResponse,
     SessionSummary,
@@ -28,11 +30,39 @@ from app.schemas.attendance import (
 from app.services import attendance_service
 from app.services import student_service
 from app.utils.dependencies import CurrentAdmin
+from app.utils.face_utils import detect_faces
 
 router = APIRouter(prefix="/attendance", tags=["Attendance"])
 
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/jpg", "image/png", "image/webp"}
 MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
+
+
+@router.post(
+    "/detect-face",
+    response_model=FaceDetectionResponse,
+    summary="Detect faces in a webcam frame",
+)
+async def detect_attendance_faces(
+    current_admin: CurrentAdmin,
+    file: UploadFile = File(..., description="Webcam frame (JPEG/PNG/WebP)"),
+):
+    image_bytes = await _read_and_validate_image(file)
+
+    try:
+        detection = await run_in_threadpool(detect_faces, image_bytes)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+
+    return FaceDetectionResponse(**detection)
 
 
 async def _read_and_validate_image(file: UploadFile) -> bytes:

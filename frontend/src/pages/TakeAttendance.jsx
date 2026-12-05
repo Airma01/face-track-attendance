@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useParams, Link } from "react-router-dom";
 import API from "../config/API";
+import { detectFaceFrame } from "../utils/faceDetection";
 import CameraCapture from "../components/CameraCapture";
 import Toast from "../components/Toast";
 
@@ -241,6 +242,7 @@ export default function TakeAttendance() {
           {!previewUrl ? (
             <CameraCapture
               onCapture={handleCapture}
+              onFaceDetection={detectFaceFrame}
               disabled={!isActive || processing}
             />
           ) : (

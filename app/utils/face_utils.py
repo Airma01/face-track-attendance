@@ -9,7 +9,7 @@ for every request. Raw images are never stored.
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, Tuple
 
 import cv2
 import numpy as np
@@ -74,6 +74,39 @@ def decode_image(image_bytes: bytes) -> np.ndarray:
     return img
 
 
+def _prepare_image(image_bytes: bytes, max_image_side: int) -> np.ndarray:
+    img = decode_image(image_bytes)
+    h, w = img.shape[:2]
+    longest = max(h, w)
+    if longest > max_image_side:
+        scale = max_image_side / float(longest)
+        img = cv2.resize(
+            img,
+            (int(w * scale), int(h * scale)),
+            interpolation=cv2.INTER_AREA,
+        )
+    return img
+
+
+def detect_faces(
+    image_bytes: bytes,
+    max_image_side: int = 1280,
+) -> Dict[str, Any]:
+    """Return face bounding boxes for an image without looking up identities."""
+    img = _prepare_image(image_bytes, max_image_side)
+    h, w = img.shape[:2]
+    faces = get_face_app().get(img)
+    return {
+        "width": w,
+        "height": h,
+        "faces": [
+            {"bbox": face.bbox.astype(float).tolist()}
+            for face in faces
+            if face.bbox is not None
+        ],
+    }
+
+
 def extract_embedding(
     image_bytes: bytes,
     max_image_side: int = 1920,
@@ -91,17 +124,7 @@ def extract_embedding(
 
     Raises ValueError if 0 or >1 faces, or invalid image.
     """
-    img = decode_image(image_bytes)
-
-    h, w = img.shape[:2]
-    longest = max(h, w)
-    if longest > max_image_side:
-        scale = max_image_side / float(longest)
-        img = cv2.resize(
-            img,
-            (int(w * scale), int(h * scale)),
-            interpolation=cv2.INTER_AREA,
-        )
+    img = _prepare_image(image_bytes, max_image_side)
 
     app = get_face_app()
     faces = app.get(img)
