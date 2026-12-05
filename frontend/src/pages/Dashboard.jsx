@@ -10,7 +10,14 @@ export default function Dashboard() {
     inactive: 0,
     departments: {},
   });
+  const [attStats, setAttStats] = useState({
+    total_sessions: 0,
+    active_sessions: 0,
+    total_present_today: 0,
+    total_students: 0,
+  });
   const [recent, setRecent] = useState([]);
+  const [recentSessions, setRecentSessions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -21,13 +28,19 @@ export default function Dashboard() {
       try {
         setLoading(true);
         setError("");
-        const res = await API.get("/students/", {
-          params: { skip: 0, limit: 100 },
-        });
+
+        const [studentsRes, summaryRes, sessionsRes] = await Promise.all([
+          API.get("/students/", { params: { skip: 0, limit: 100 } }),
+          API.get("/attendance/reports/summary").catch(() => null),
+          API.get("/attendance/sessions", {
+            params: { skip: 0, limit: 5 },
+          }).catch(() => null),
+        ]);
+
         if (cancelled) return;
 
-        const items = res.data.items || [];
-        const total = res.data.total || items.length;
+        const items = studentsRes.data.items || [];
+        const total = studentsRes.data.total || items.length;
         const active = items.filter((s) => s.is_active).length;
         const inactive = total - active;
 
@@ -43,6 +56,13 @@ export default function Dashboard() {
 
         setStats({ total, active, inactive, departments });
         setRecent(sorted.slice(0, 5));
+
+        if (summaryRes?.data) {
+          setAttStats(summaryRes.data);
+        }
+        if (sessionsRes?.data) {
+          setRecentSessions(sessionsRes.data.items || []);
+        }
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -64,6 +84,13 @@ export default function Dashboard() {
     (a, b) => b[1] - a[1]
   );
 
+  const STATUS_STYLES = {
+    scheduled: "bg-blue-100 text-blue-700",
+    active: "bg-emerald-100 text-emerald-700",
+    completed: "bg-slate-100 text-slate-600",
+    cancelled: "bg-red-100 text-red-700",
+  };
+
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -75,24 +102,24 @@ export default function Dashboard() {
           loading={loading}
         />
         <StatCard
-          title="Active Students"
-          value={stats.active}
-          icon="bi-person-check"
+          title="Active Sessions"
+          value={attStats.active_sessions}
+          icon="bi-broadcast"
           color="green"
           loading={loading}
         />
         <StatCard
-          title="Inactive Students"
-          value={stats.inactive}
-          icon="bi-person-x"
-          color="amber"
+          title="Present Today"
+          value={attStats.total_present_today}
+          icon="bi-person-check"
+          color="purple"
           loading={loading}
         />
         <StatCard
-          title="Departments"
-          value={Object.keys(stats.departments).length}
-          icon="bi-building"
-          color="purple"
+          title="Total Sessions"
+          value={attStats.total_sessions}
+          icon="bi-calendar-check"
+          color="amber"
           loading={loading}
         />
       </div>
@@ -211,21 +238,111 @@ export default function Dashboard() {
             <div className="space-y-2">
               <Link
                 to="/students"
-                className="flex items-center gap-3 px-3 py-2.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors text-sm font-medium"
+                className="flex items-center gap-3 px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50 rounded-lg transition-colors"
               >
-                <i className="bi bi-person-plus"></i>
+                <i className="bi bi-person-plus text-blue-600"></i>
                 Manage Students
               </Link>
-              <div className="flex items-center gap-3 px-3 py-2.5 rounded-lg bg-slate-50 text-slate-400 text-sm cursor-not-allowed">
-                <i className="bi bi-camera-video"></i>
-                Face Recognition (coming soon)
-              </div>
-              <div className="flex items-center gap-3 px-3 py-2.5 rounded-lg bg-slate-50 text-slate-400 text-sm cursor-not-allowed">
-                <i className="bi bi-file-earmark-bar-graph"></i>
-                Reports (coming soon)
-              </div>
+              <Link
+                to="/attendance-sessions"
+                className="flex items-center gap-3 px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50 rounded-lg transition-colors"
+              >
+                <i className="bi bi-calendar-plus text-emerald-600"></i>
+                Attendance Sessions
+              </Link>
+              <Link
+                to="/face-recognition"
+                className="flex items-center gap-3 px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50 rounded-lg transition-colors"
+              >
+                <i className="bi bi-camera-video text-purple-600"></i>
+                Face Recognition
+              </Link>
+              <Link
+                to="/attendance-reports"
+                className="flex items-center gap-3 px-3 py-2.5 text-sm text-slate-700 hover:bg-slate-50 rounded-lg transition-colors"
+              >
+                <i className="bi bi-bar-chart text-amber-600"></i>
+                View Reports
+              </Link>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Recent sessions */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+          <h3 className="font-semibold text-slate-800">Recent Sessions</h3>
+          <Link
+            to="/attendance-sessions"
+            className="text-sm text-blue-600 hover:text-blue-700 font-medium"
+          >
+            View all
+          </Link>
+        </div>
+        <div className="p-5">
+          {loading ? (
+            <div className="space-y-3">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-12 bg-slate-100 rounded-lg animate-pulse" />
+              ))}
+            </div>
+          ) : recentSessions.length === 0 ? (
+            <div className="text-center py-8 text-slate-500">
+              <i className="bi bi-calendar-x text-3xl mb-2 block"></i>
+              <p className="text-sm">No attendance sessions yet</p>
+              <Link
+                to="/attendance-sessions"
+                className="inline-block mt-2 text-sm text-blue-600 hover:underline"
+              >
+                Create a session
+              </Link>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-slate-500 border-b border-slate-100">
+                    <th className="pb-2 font-medium">Title</th>
+                    <th className="pb-2 font-medium">Date</th>
+                    <th className="pb-2 font-medium">Status</th>
+                    <th className="pb-2 font-medium text-center">Present</th>
+                    <th className="pb-2 font-medium"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recentSessions.map((s) => (
+                    <tr key={s.id} className="border-b border-slate-50 last:border-0">
+                      <td className="py-3 font-medium text-slate-700">{s.title}</td>
+                      <td className="py-3 text-slate-600">{s.session_date}</td>
+                      <td className="py-3">
+                        <span
+                          className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium capitalize ${
+                            STATUS_STYLES[s.status] || "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {s.status}
+                        </span>
+                      </td>
+                      <td className="py-3 text-center text-slate-700">
+                        {s.record_count ?? 0}
+                      </td>
+                      <td className="py-3 text-right">
+                        {s.status === "active" && (
+                          <Link
+                            to={`/take-attendance/${s.id}`}
+                            className="text-sm text-emerald-600 hover:underline"
+                          >
+                            Take attendance
+                          </Link>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </div>
     </div>

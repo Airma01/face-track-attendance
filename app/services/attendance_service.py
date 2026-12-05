@@ -468,3 +468,45 @@ def get_summary(
         "total_students": total_students,
         "sessions": session_summaries,
     }
+def list_all_records(
+    db: Session,
+    skip: int = 0,
+    limit: int = 50,
+    session_id: Optional[int] = None,
+    session_date: Optional[date] = None,
+    status: Optional[str] = None,
+    department: Optional[str] = None,
+    search: Optional[str] = None,
+) -> Tuple[List[Attendance], int]:
+    """List attendance records across sessions with optional filters."""
+    query = (
+        db.query(Attendance)
+        .options(joinedload(Attendance.student), joinedload(Attendance.session))
+    )
+
+    if session_id is not None:
+        query = query.filter(Attendance.session_id == session_id)
+    if session_date is not None:
+        query = query.filter(Attendance.attendance_date == session_date)
+    if status:
+        query = query.filter(Attendance.status == status.strip().lower())
+    if department:
+        query = query.join(AttendanceSession, Attendance.session_id == AttendanceSession.id).filter(
+            AttendanceSession.department.ilike(f"%{department.strip()}%")
+        )
+    if search:
+        term = f"%{search.strip()}%"
+        query = query.join(Student, Attendance.student_id == Student.id).filter(
+            (Student.student_id.ilike(term))
+            | (Student.first_name.ilike(term))
+            | (Student.last_name.ilike(term))
+        )
+
+    total = query.count()
+    items = (
+        query.order_by(Attendance.check_in_time.desc().nullslast(), Attendance.id.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+    return items, total

@@ -4,18 +4,15 @@ import { useAuth } from "../context/AuthContext";
 const navItems = [
   { to: "/", icon: "bi-grid-1x2", label: "Dashboard", end: true },
   { to: "/students", icon: "bi-people", label: "Students" },
-  // Face registration is per-student: this route redirects to /students
-  // so the admin can pick a student and open Register Face from there.
   {
     to: "/face-registration",
     icon: "bi-person-bounding-box",
     label: "Face Registration",
   },
   { to: "/face-recognition", icon: "bi-camera-video", label: "Face Recognition" },
-  { to: "/attendance", icon: "bi-calendar-check", label: "Attendance" },
-  { to: "/attendance-history", icon: "bi-clock-history", label: "Attendance History" },
-  { to: "/reports", icon: "bi-file-earmark-bar-graph", label: "Reports" },
-  { to: "/settings", icon: "bi-gear", label: "Settings" },
+  { to: "/attendance-sessions", icon: "bi-calendar-check", label: "Attendance Sessions" },
+  { to: "/attendance-records", icon: "bi-list-check", label: "Attendance Records" },
+  { to: "/attendance-reports", icon: "bi-file-earmark-bar-graph", label: "Reports" },
 ];
 
 export default function Sidebar({ open, onClose }) {
@@ -50,15 +47,9 @@ export default function Sidebar({ open, onClose }) {
             <i className="bi bi-camera-reels text-lg"></i>
           </div>
           <div>
-            <h1 className="font-bold text-lg leading-tight">FaceTrack</h1>
+            <h1 className="font-bold text-base leading-tight">FaceTrack</h1>
             <p className="text-xs text-slate-400">Attendance System</p>
           </div>
-          <button
-            onClick={onClose}
-            className="ml-auto lg:hidden text-slate-400 hover:text-white"
-          >
-            <i className="bi bi-x-lg"></i>
-          </button>
         </div>
 
         <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1">

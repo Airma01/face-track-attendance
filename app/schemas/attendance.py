@@ -68,6 +68,16 @@ class AttendanceStudentInfo(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class AttendanceSessionBrief(BaseModel):
+    id: int
+    title: str
+    session_date: date
+    department: Optional[str] = None
+    status: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class AttendanceRecordRead(BaseModel):
     id: int
     session_id: int
@@ -79,6 +89,7 @@ class AttendanceRecordRead(BaseModel):
     recognition_method: str
     created_at: datetime
     student: Optional[AttendanceStudentInfo] = None
+    session: Optional[AttendanceSessionBrief] = None
 
     model_config = ConfigDict(from_attributes=True)
 

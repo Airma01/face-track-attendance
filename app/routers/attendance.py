@@ -64,6 +64,7 @@ def _session_to_read(session, record_count: Optional[int] = None) -> AttendanceS
 
 
 def _record_to_read(record) -> AttendanceRecordRead:
+    from app.schemas.attendance import AttendanceSessionBrief
     student_info = None
     if record.student is not None:
         student_info = AttendanceStudentInfo(
@@ -72,6 +73,15 @@ def _record_to_read(record) -> AttendanceRecordRead:
             first_name=record.student.first_name,
             last_name=record.student.last_name,
             department=record.student.department,
+        )
+    session_info = None
+    if getattr(record, "session", None) is not None:
+        session_info = AttendanceSessionBrief(
+            id=record.session.id,
+            title=record.session.title,
+            session_date=record.session.session_date,
+            department=record.session.department,
+            status=record.session.status,
         )
     return AttendanceRecordRead(
         id=record.id,
@@ -84,6 +94,7 @@ def _record_to_read(record) -> AttendanceRecordRead:
         recognition_method=record.recognition_method,
         created_at=record.created_at,
         student=student_info,
+        session=session_info,
     )
 
 
@@ -340,7 +351,36 @@ def student_attendance_history(
         items=reads, total=total, skip=skip, limit=limit, session=None
     )
 
-
+@router.get(
+    "/records",
+    response_model=AttendanceRecordListResponse,
+    summary="List attendance records (global, with filters)",
+)
+def list_all_records(
+    db: Annotated[Session, Depends(get_db)],
+    current_admin: CurrentAdmin,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
+    session_id: Optional[int] = None,
+    session_date: Optional[date] = None,
+    status: Optional[str] = None,
+    department: Optional[str] = None,
+    search: Optional[str] = None,
+):
+    items, total = attendance_service.list_all_records(
+        db,
+        skip=skip,
+        limit=limit,
+        session_id=session_id,
+        session_date=session_date,
+        status=status,
+        department=department,
+        search=search,
+    )
+    reads = [_record_to_read(r) for r in items]
+    return AttendanceRecordListResponse(
+        items=reads, total=total, skip=skip, limit=limit, session=None
+    )
 @router.get(
     "/reports/summary",
     response_model=AttendanceSummaryResponse,

@@ -8,16 +8,23 @@ const pageTitles = {
   "/students": "Students",
   "/face-registration": "Face Registration",
   "/face-recognition": "Face Recognition",
-  "/attendance": "Attendance",
-  "/attendance-history": "Attendance History",
-  "/reports": "Reports",
-  "/settings": "Settings",
+  "/attendance-sessions": "Attendance Sessions",
+  "/take-attendance": "Take Attendance",
+  "/attendance-records": "Attendance Records",
+  "/attendance-reports": "Attendance Reports",
 };
 
 export default function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const location = useLocation();
-  const title = pageTitles[location.pathname] || "FaceTrack";
+
+  let title = "FaceTrack";
+  for (const [path, t] of Object.entries(pageTitles)) {
+    if (path === "/" ? location.pathname === "/" : location.pathname.startsWith(path)) {
+      title = t;
+      break;
+    }
+  }
 
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden">
